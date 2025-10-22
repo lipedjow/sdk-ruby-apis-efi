@@ -106,15 +106,14 @@ module SdkRubyApisEfi
       @token = @token.parse unless @token.is_a?(Hash)
 
       if @options.has_key?(:certificate)
-
         HTTP
           .headers(headers)
           .auth("Bearer #{@token['access_token']}")
           .method(settings[:method])
           .call(url, json: body, ssl_context: OpenSSL::SSL::SSLContext.new.tap do |ctx|
             ctx.set_params(
-              cert: OpenSSL::X509::Certificate.new(File.read(@options[:certificate])),
-              key:  OpenSSL::PKey::RSA.new(File.read(@options[:certificate]))
+              cert: OpenSSL::X509::Certificate.new(read_certificate),
+              key:  OpenSSL::PKey::RSA.new(read_certificate)
             )
           end)
       else
@@ -146,15 +145,14 @@ module SdkRubyApisEfi
       auth_body =  {grant_type: :client_credentials}
 
       if (@options.has_key?(:certificate))
-
         response =
           HTTP
           .headers(headers)
           .basic_auth(auth_headers)
           .post(url, json: auth_body, ssl_context: OpenSSL::SSL::SSLContext.new.tap do |ctx|
             ctx.set_params(
-              cert: OpenSSL::X509::Certificate.new(File.read(@options[:certificate])),
-              key:  OpenSSL::PKey::RSA.new(File.read(@options[:certificate]))
+              cert: OpenSSL::X509::Certificate.new(read_certificate),
+              key:  OpenSSL::PKey::RSA.new(read_certificate)
             )
           end)
 
@@ -218,6 +216,19 @@ module SdkRubyApisEfi
         "#{@base_url}#{route}?#{mapped}"
       else
         "#{@base_url}#{route}"
+      end
+    end
+
+    private
+    def read_certificate
+      case @options[:certificate]
+      when String
+        File.read(@options[:certificate])
+      when File, StringIO
+        @options[:certificate].rewind
+        @options[:certificate].read
+      else
+        nil
       end
     end
 
